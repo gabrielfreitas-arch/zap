@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zap Direto - Sem Servidor</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #e5ddd5; height: 100vh; display: flex; flex-direction: column; }
+        
+        /* Header */
+        header { background: #075e54; color: white; padding: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .status { font-size: 12px; color: #cfd8dc; }
+
+        /* Area de mensagens */
+        #chatBox { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        .msg { padding: 8px 12px; border-radius: 8px; max-width: 80%; font-size: 15px; position: relative; }
+        .sent { align-self: flex-end; background: #dcf8c6; }
+        .received { align-self: flex-start; background: #fff; }
+
+        /* Rodapé */
+        .footer { background: #f0f0f0; padding: 10px; display: flex; gap: 10px; align-items: center; }
+        input[type="text"] { flex: 1; padding: 10px; border-radius: 20px; border: none; outline: none; }
+        button { border: none; background: none; cursor: pointer; font-size: 20px; }
+        .send-btn { background: #00897b; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        
+        img, video { max-width: 100%; border-radius: 5px; margin-top: 5px; }
+        .id-display { background: #fff; padding: 10px; font-size: 12px; text-align: center; border-bottom: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<header>
+    <span>Zap Clone</span>
+    <span id="conn-status" class="status">Desconectado</span>
+</header>
+
+<div class="id-display">
+    <strong>Seu ID:</strong> <span id="my-id">...</span> <br>
+    <input type="text" id="peer-id-input" placeholder="ID do amigo" style="width: 150px; margin-top: 5px;">
+    <button onclick="connectToPeer()" style="font-size: 14px; color: blue;">Conectar</button>
+</div>
+
+<div id="chatBox"></div>
+
+<div class="footer">
+    <label>📎<input type="file" id="fileInput" hidden accept="image/*,video/*"></label>
+    <input type="text" id="msgInput" placeholder="Mensagem">
+    <button class="send-btn" id="sendBtn">➤</button>
+</div>
+
+<script>
+    const chatBox = document.getElementById('chatBox');
+    const msgInput = document.getElementById('msgInput');
+    const fileInput = document.getElementById('fileInput');
+    const myIdDisplay = document.getElementById('my-id');
+    const statusDisplay = document.getElementById('conn-status');
+    
+    let peer = new Peer(); // Cria um ID aleatório para você
+    let conn;
+
+    // Quando seu ID é gerado
+    peer.on('open', (id) => {
+        myIdDisplay.innerText = id;
+    });
+
+    // Quando alguém conecta em você
+    peer.on('connection', (c) => {
+        conn = c;
+        setupChat();
+    });
+
+    // Função para conectar em um amigo
+    function connectToPeer() {
+        const peerId = document.getElementById('peer-id-input').value;
+        conn = peer.connect(peerId);
+        setupChat();
+    }
+
+    function setupChat() {
+        statusDisplay.innerText = "Conectado!";
+        statusDisplay.style.color = "#81c784";
+
+        conn.on('data', (data) => {
+            renderMsg(data, false);
+        });
+    }
+
+    function renderMsg(data, isSent) {
+        const div = document.createElement('div');
+        div.classList.add('msg', isSent ? 'sent' : 'received');
+
+        if (data.type === 'text') div.innerText = data.content;
+        if (data.type === 'image') div.innerHTML = `<img src="${data.content}">`;
+        if (data.type === 'video') div.innerHTML = `<video src="${data.content}" controls></video>`;
+
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // Botão Enviar Texto
+    document.getElementById('sendBtn').onclick = () => {
+        const msg = msgInput.value;
+        if (!msg || !conn) return;
+        const data = { type: 'text', content: msg };
+        conn.send(data);
+        renderMsg(data, true);
+        msgInput.value = '';
+    };
+
+    // Enviar Foto/Vídeo
+    fileInput.onchange = (e) => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        const type = file.type.startsWith('image') ? 'image' : 'video';
+
+        reader.onload = () => {
+            const data = { type: type, content: reader.result };
+            if (conn) conn.send(data);
+            renderMsg(data, true);
+        };
+        reader.readAsDataURL(file);
+    };
+</script>
+
+</body>
+</html>
